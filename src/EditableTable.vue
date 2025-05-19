@@ -124,6 +124,7 @@
 </template>
 
 <script lang="ts">
+import { useDateFormat, useNow } from '@vueuse/core'
 import { ref, computed, watch, PropType } from 'vue'
 // Types pour les colonnes
 type ColumnTypes = 'text' | 'number' | 'boolean' | 'date' | 'select' | 'textarea'
@@ -508,7 +509,14 @@ export default {
     unwrapRow(wrappedRow) {
       const row = {}
       for (const key in wrappedRow) {
-        row[key] = wrappedRow[key].value
+        if( this.isDate(wrappedRow[key].value)){
+          //row[key] = useDateFormat(wrappedRow[key].value,'YYYY-MM-DD (ddd)', { locales: 'fr-FR' })
+           row[key] =  wrappedRow[key].value.toISOString().split('T')[0];
+        }
+        else{
+          row[key] = wrappedRow[key].value
+        }
+      
       }
       return row
     },
