@@ -4,7 +4,9 @@ import { ref } from 'vue'
 import '@gouvfr/dsfr/dist/dsfr.min.css';
 
 
-import "tailwindcss";
+
+
+//import "tailwindcss";
 
 const initialData = ref([
   { name: 'Alice', age: 30, active: true, birthdate: '2020-06-01', deathdate: '2020-06-01' },
@@ -45,7 +47,7 @@ const columns = {
     type: 'date',
     modifiable: false,
     required: true,
-    default: (key, row, index, allRows, data) => {return index==0 ? new Date(): allRows[index-1]['deathdate'] ;},
+    default: (key, row, index, allRows, data) => {return index==0 ? new Date(): allRows[index-1]['deathdate']? allRows[index-1]['deathdate'] :new Date() ;},
     min: () => new Date('2020-01-01'),
     max: () => new Date('2030-12-31'),
     placeholder: 'YYYY-MM-DD',
@@ -99,7 +101,7 @@ const actions = [
     icon: 'fr-icon-eye-line',
     onClick: handleEdit,
     tooltip: 'Modifier',
-    isDisable: (row,index,editableData, data) => {console.log(index);console.log("la"); return index!=data.length-1}
+    isDisable: (row,index,editableData, data) => { return index!=data.length-1}
   },
   {
     icon: 'fr-icon-checkbox-circle-line ',
@@ -108,9 +110,15 @@ const actions = [
     isDisable: true
   }
 ]
-
+let isValide;
 const handleSubmit = () => {
   console.log(formData.value)
+  console.log(isValide)
+  //console.log("isValide ",isValide)
+}
+const test = (e) => {
+  isValide=e;
+  //console.log("test ",e)
 }
 </script>
 
@@ -123,6 +131,7 @@ const handleSubmit = () => {
       :is-deletable="isDeletable"
       caption="Liste des utilisateurs"
       caption-position="top"
+      @update:isValide="test"
     />
 
     <button type="submit" class="btn-submit">Submit</button>

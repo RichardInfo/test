@@ -1,4 +1,4 @@
-<template>
+<template ">
   <div class="fr-table fr-table--bordered" id="editable-table">
     <div class="fr-table__wrapper">
       <div class="fr-table__container">
@@ -19,7 +19,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(row, rowIndex) in editableData" :key="rowIndex">
+              <tr v-for="(row, rowIndex) in wrappedData" :key="rowIndex">
                 <td>{{ rowIndex + 1 }}</td>
                 <td v-for="(key, colIndex) in columnsKeys" :key="colIndex">
                   <template v-if="row[key].isModifiable">
@@ -45,17 +45,27 @@
                           type="date"
                           :id="`input-${rowIndex}-${key}`"
                           :value="row[key].value ? formatDateForInput(row[key].value) : ''"
-                          @input="(e) => {
-                            row[key].value = e.target.value === '' ? null : new Date(e.target.value);
+                          @input="(e:Event) => {
+                            const target = e.target as HTMLInputElement;
+                            row[key].value = target.value === '' ? null : new Date(target.value);
                             validateField(rowIndex, key);
                             updateModelValue();
-                            validateTable();
+                            addAllErrorMessage();
                           }"
-                          :min="formatDateForInput(getMinValue(key, unwrapRow(row), rowIndex, unwrapModifiable(editableData)))"
-                          :max="formatDateForInput(getMaxValue(key, unwrapRow(row), rowIndex, unwrapModifiable(editableData)))"
+                          @blur="(e:Event) => {
+                            const target = e.target as HTMLInputElement;
+                            row[key].value = target.value === '' ? null : new Date(target.value);
+                            validateField(rowIndex, key);
+                            updateModelValue();
+                            addAllErrorMessage();
+                          }"
+                         
+                          :min="formatDateForInput(getMinValue(key, unwrapRow(row), rowIndex, wrappedData,modelValue))"
+                          :max="formatDateForInput(getMaxValue(key, unwrapRow(row), rowIndex, wrappedData,modelValue))"
                           :placeholder="getPlaceholder(key) || 'JJ/MM/AAAA'"
                           :required="row[key].isRequired"
                           :style="{ 'min-width': '5em' }"
+                          
                         />
                       </template>
 
@@ -68,10 +78,10 @@
                           @input="() => {
                             validateField(rowIndex, key);
                             updateModelValue();
-                            validateTable();
+                            addAllErrorMessage();
                           }"
-                          :min="getMinValue(key, unwrapRow(row), rowIndex, unwrapModifiable(editableData))"
-                          :max="getMaxValue(key, unwrapRow(row), rowIndex, unwrapModifiable(editableData))"
+                          :min="getMinValue(key, unwrapRow(row), rowIndex, wrappedData,modelValue)"
+                          :max="getMaxValue(key, unwrapRow(row), rowIndex, wrappedData,modelValue)"
                           :placeholder="getPlaceholder(key)"
                           :required="row[key].isRequired"
                           :style="{ 'min-width': '5em' }"
@@ -79,16 +89,24 @@
                       </template>
 
                       <p
-                        v-if="row[key].isRequired && !row[key].isValid"
+                        v-if="row[key].isRequired && !row[key].value"
                         class="fr-error-text"
                         :id="`error-${rowIndex}-${key}`"
                       >
                         Ce champ est requis.
                       </p>
+
+                      <p
+                      v-else-if="!row[key].isValid"
+                        class="fr-error-text"
+                        :id="`error-${rowIndex}-${key}`"
+                      >
+                        Ce champ est invalide.
+                      </p>
                     </div>
                   </template>
                   <template v-else>
-                    <span>{{ displayValue(row[key].value) }}</span>
+                    <span>{{ row[key].value? displayValue(row[key].value): noDataText}}</span>
                   </template>
                 </td>
                 
@@ -100,7 +118,7 @@
                       :disabled="isDisable(action, unwrapRow(row), rowIndex)"
                       @click="(event) => action.onClick(event, unwrapRow(row), rowIndex)"
                       :class="['fr-btn fr-btn--tertiary-no-outline fr-mb-0 fr-mx-1v', action.icon]"
-                      :title="()=>action.tooltip()"
+                      :title="action.tooltip"
                     />
                     <button
                       v-if="isDeletableComputed && canDeleteRow(row, rowIndex)"
@@ -124,8 +142,7 @@
 </template>
 
 <script lang="ts">
-import { useDateFormat, useNow } from '@vueuse/core'
-import { ref, computed, watch, PropType } from 'vue'
+import { PropType } from 'vue'
 // Types pour les colonnes
 type ColumnTypes = 'text' | 'number' | 'boolean' | 'date' | 'select' | 'textarea'
 
@@ -174,11 +191,14 @@ interface Columns {
 interface Action {
   icon: string
   onClick: (event: Event, row: Record<string, CellValue>, index: number) => void
-  tooltip?: string
-  isDisable?: boolean | ((row: Record<string, CellValue>, index: number, editableData: Record<string, CellValue>[], data: any) => boolean)
+  tooltip?: string 
+  isDisable?: boolean | ((row: Record<string, CellValue>, index: number, wrappedData: Record<string, CellValue>[], data: any) => boolean)
 }
 export default {
   name: 'EditableTable',
+  allTabValide: {
+    default: true
+  },
   props: {
     modelValue: {
     type: Array as PropType<Record<string, CellValue>[]>,
@@ -340,7 +360,7 @@ export default {
   
   data() {
     return {
-      editableData: this.wrapWithModifiable(this.modelValue),
+      wrappedData: this.wrapWithModifiable(this.modelValue),
       errorList: []
     }
   },
@@ -360,15 +380,15 @@ export default {
     
     // Computed property to check table coherence
     isTableCoherent() {
-      return this.editableData.every(row => 
+      return this.wrappedData.every(row => 
         Object.keys(row).every(key => !row[key].isRequired || row[key].isValid)
       ) && this.errorList.length === 0
     }
   },
   
   watch: {
-    // Deep watch to update when editableData changes
-    editableData: {
+    // Deep watch to update when wrappedData changes
+    wrappedData: {
       handler(newValue) {
         if (this.isTableCoherent) {
           this.updateModifiability();
@@ -388,7 +408,7 @@ export default {
      */
     canDeleteRow(row, index) {
       if (typeof this.isDeletable === 'function') {
-        return this.isDeletable(this.unwrapRow(row), index, this.unwrapModifiable(this.editableData), this.modelValue)
+        return this.isDeletable(this.unwrapRow(row), index, this.unwrapModifiable(this.wrappedData), this.modelValue)
       }
       return this.isDeletable
     },
@@ -398,7 +418,7 @@ export default {
      * @param {Number} index - Index de la ligne à supprimer
      */
     deleteRow(index) {
-      this.editableData.splice(index, 1)
+      this.wrappedData.splice(index, 1)
       this.updateModelValue()
     },
     
@@ -412,7 +432,7 @@ export default {
     isDisable(action, row, index) {
       if (!action) return false
       if (typeof action.isDisable === 'function') {
-        return action.isDisable(row, index, this.editableData, this.modelValue)
+        return action.isDisable(row, index, this.wrappedData, this.modelValue)
       }
       return action.isDisable ?? true
     },
@@ -421,26 +441,34 @@ export default {
      * Validation globale du tableau
      * Vérifie les erreurs et les ajoute à la liste des erreurs
      */
-    validateTable() {
+    addAllErrorMessage() {
       this.errorList = [] // Clear previous errors
-      const allRows = this.unwrapModifiable(this.editableData)
+      const allRows = this.unwrapModifiable(this.wrappedData)
       const fullData = this.data || this.modelValue
       
-      this.editableData.forEach((row, rowIndex) => {
+      this.wrappedData.forEach((row, rowIndex) => {
         for (const key in row) {
           const columnConfig = this.columns[key]
           if (columnConfig && columnConfig.addErrorMessage) {
+            const prevsize=this.errorList.length
             columnConfig.addErrorMessage(key, this.unwrapRow(row), rowIndex, allRows, fullData, this.errorList)
+            if(this.errorList.length!=prevsize
+            ){
+              row[key].isValid=false
+
+            }
           }
         }
       })
+      this.allTabValide=this.errorList.length==0;
+      this.$emit('update:allTabValide',this.allTabValide);
     },
     
     /**
      * Émet la valeur mise à jour au composant parent
      */
     updateModelValue() {
-      this.$emit('update:modelValue', this.unwrapModifiable(this.editableData))
+      this.$emit('update:modelValue', this.unwrapModifiable(this.wrappedData))
     },
     
     /**
@@ -458,14 +486,19 @@ export default {
       return 'text'
     },
     
-    /**
-     * Vérifie si une valeur est une date valide
-     * @param {*} val - Valeur à vérifier
-     * @returns {Boolean} - True si c'est une date valide
-     */
-    isDate(val) {
-      return val instanceof Date && (!isNaN(Date.parse(val)))
-    },
+/**
+ * Vérifie si une valeur est une date valide
+ * @param {*} val - Valeur à vérifier
+ * @returns {Boolean} - True si c'est une date valide
+ */
+isDate(val) {
+  // Vérifie d'abord si c'est une instance de Date
+  if (val instanceof Date) {
+    // Vérifie si la date est valide (pas NaN)
+    return !isNaN(val.getTime());
+  }
+  return false;
+},
     
     /**
      * Affiche une valeur formatée selon son type
@@ -473,7 +506,7 @@ export default {
      * @param {String} key - Clé de la colonne
      * @returns {String} - Valeur formatée pour l'affichage
      */
-    displayValue(value, key) {
+    displayValue(value, key=undefined) {
       if (this.getType(value, key) === 'date') {
         return value ? this.formatDateForInput(value) : "Non défini"
       }
@@ -536,7 +569,7 @@ export default {
      * @param {String} key - Clé du champ
      */
     validateField(rowIndex, key) {
-      const field = this.editableData[rowIndex][key]
+      const field = this.wrappedData[rowIndex][key]
       if (field.isRequired) {
         field.isValid = field.value !== '' && field.value !== null
       }
@@ -624,10 +657,10 @@ export default {
     isColumnRequired(key) {
       const col = this.columns[key]
       if (!col?.required) return false
-      const allRows = this.unwrapModifiable(this.editableData)
-      const fullData = this.data || this.modelValue
+      const allRows = this.unwrapModifiable(this.wrappedData)
+      const fullData = this.modelValue
       return typeof col.required === 'function'
-        ? this.editableData.some((row, index) => col.required(key, this.unwrapRow(row), index, allRows, fullData))
+        ? this.wrappedData.some((row, index) => col.required(key, this.unwrapRow(row), index, allRows, fullData))
         : true
     },
     
@@ -635,12 +668,13 @@ export default {
      * Met à jour les états de modifiabilité de tous les champs
      */
     updateModifiability() {
-      const allRows = this.unwrapModifiable(this.editableData)
+      const allRows = this.unwrapModifiable(this.wrappedData)
       const fullData = this.data || this.modelValue
       
-      this.editableData.forEach((row, rowIndex) => {
+      this.wrappedData.forEach((row, rowIndex) => {
         const rawRow = this.unwrapRow(row)
         for (const key in row) {
+          
           row[key].isModifiable = this.isFieldModifiable(key, rawRow, rowIndex, allRows, fullData)
           row[key].isRequired = this.isFieldRequired(key, rawRow, rowIndex, allRows, fullData)
           row[key].isValid = !row[key].isRequired || row[key].value !== '' || (row[key].isRequired && row[key].value !== '')
@@ -655,23 +689,23 @@ export default {
       if (!this.isTableCoherent) return
       
       const newRow = {}
-      const allRows = this.unwrapModifiable(this.editableData)
+      const allRows = this.unwrapModifiable(this.wrappedData)
       const fullData = this.data || this.modelValue
       
       this.columnsKeys.forEach(key => {
-        const defaultVal = this.getDefaultValue(key, {}, this.editableData.length, allRows, fullData)
+        const defaultVal = this.getDefaultValue(key, {}, this.wrappedData.length, allRows, fullData)
         newRow[key] = {
           value: defaultVal,
-          isModifiable: this.isFieldModifiable(key, {}, this.editableData.length, allRows, fullData),
-          isRequired: this.isFieldRequired(key, {}, this.editableData.length, allRows, fullData),
-          isValid: !this.isFieldRequired(key, {}, this.editableData.length, allRows, fullData) || defaultVal !== ''
+          isModifiable: this.isFieldModifiable(key, {}, this.wrappedData.length, allRows, fullData),
+          isRequired: this.isFieldRequired(key, {}, this.wrappedData.length, allRows, fullData),
+          isValid: !this.isFieldRequired(key, {}, this.wrappedData.length, allRows, fullData) || defaultVal !== ''
         }
       })
       
-      this.editableData.push(newRow)
+      this.wrappedData.push(newRow)
       this.updateModifiability()
       this.updateModelValue() // Update the parent whenever a row is added
-      this.validateTable()
+      this.addAllErrorMessage()
     },
     
     /**
@@ -687,6 +721,7 @@ export default {
         
         for (const key in this.columns) {
           const value = row[key] ?? this.getDefaultValue(key, row, rowIndex, allRows, fullData)
+          
           wrappedRow[key] = {
             value,
             isModifiable: this.isFieldModifiable(key, row, rowIndex, allRows, fullData),
