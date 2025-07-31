@@ -10,6 +10,7 @@ import '@gouvfr/dsfr/dist/dsfr.min.css';
 
 const initialData = ref([
   { name: 'Alice', age: 30, active: true, birthdate: '2020-06-01', deathdate: '2020-06-01' },
+  { name: 'Jean', age: 30, active: true, birthdate: '', deathdate: '' },
   { name: 'Bob', age: 25, active: false, birthdate: '2020-06-01', deathdate: '2020-06-01' }
 ])
 
@@ -45,8 +46,8 @@ const columns = {
   birthdate: {
     label: 'Date de naissance',
     type: 'date',
-    modifiable: false,
-    required: true,
+    modifiable: (key, row, index, allRows, data)=>index==allRows.length-1,
+    required: false,
     default: (key, row, index, allRows, data) => {return index==0 ? new Date(): allRows[index-1]['deathdate']? allRows[index-1]['deathdate'] :new Date() ;},
     min: () => new Date('2020-01-01'),
     max: () => new Date('2030-12-31'),
@@ -120,6 +121,17 @@ const test = (e) => {
   isValide=e;
   //console.log("test ",e)
 }
+let toggleval=true
+const toogle = (e) => {
+  toggleval=!toggleval;
+  //console.log("test ",e)
+}
+
+function toggleColumns(){
+
+
+}
+
 </script>
 
 <template>
@@ -131,9 +143,10 @@ const test = (e) => {
       :is-deletable="isDeletable"
       caption="Liste des utilisateurs"
       caption-position="top"
-      @update:isValide="test"
+      @update:allTabValide="test"
     />
 
     <button type="submit" class="btn-submit">Submit</button>
+    <!-- <button @click="toggle" class="btn-submit">toogle modification</button> -->
   </form>
 </template>

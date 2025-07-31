@@ -155,7 +155,7 @@ type ContextCallback<T = any> = (
   row: Record<string, CellValue>,
   index: number,
   allRows: Record<string, CellValue>[],
-  data: T
+  data: Record<string, CellValue>[],
 ) => any
 
 // Type pour les erreurs
@@ -354,7 +354,7 @@ export default {
   },
   noDataText: {
     type: String,
-    default: 'Aucune donnée disponible'
+    default: 'N/R'
   }
   },
   
@@ -520,7 +520,10 @@ isDate(val) {
      */
     formatDateForInput(value) {
       if (!value) return ''
-      const date = value instanceof Date ? value : new Date(value)
+      if(value instanceof Date && isNaN((new Date(value)).getTime())){
+        return this.noDataText
+      }
+      const date = new Date(value)
       return date.toISOString().split('T')[0]
     },
     
