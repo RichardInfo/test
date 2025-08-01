@@ -130,64 +130,33 @@ function parseRegex(regexStr) {
   }
   
   
-  //console.log(JSON.stringify(parsed, null, 2));
-  function parseRegexPartial(mot, regexStr) {
-      console.log(mot)
-  
-      
-  if(new RegExp(regexStr).test(mot)){
-      return("Full Valid")
-  }else{
-      
-  
-    let res = '';
-    let partialy=false
-    const parsed = parseRegex(regexStr);
-    for (elem in parsed) {
-      if (parsed[elem].value == '^' || parsed[elem].value == '$') {
-        res += parsed[elem].value;
-      } else {
-        res +=
-          '(' +
-          parsed[elem].value +
-          (parsed[elem].quantifier ? parsed[elem].quantifier : '') +
-          ')';
-      }
-      //console.log(res);
-      if(new RegExp(res+("$")).test(mot)){
-         partialy=true
-         return "partialy"
-  }
-      
-      //console.log(new RegExp(res).test('126/12/1992'));
-    }
-      
-  }
-  return "Invalid"
-  }
-  
   const regexStr = '^\\d{2}/\\d{2}/\\d{4}$';
   
-  //console.log(parseRegexPartial('12/12/1992',regexStr))
-  //console.log(parseRegexPartial('12/1',regexStr))
-  //console.log(parseRegexPartial('12/12',regexStr))
-  //console.log(new RegExp(res).test('126/12/1992'));
-  
-  
-  function parseRegexPartial2(mot, regexStr) {
+  function parseRegexPartial2(mot, regexStr){
       console.log(mot)
     if (new RegExp(regexStr).test(mot)) {
       return "Full Valid";
     }
+    
+    return parseRegexRecursivePartial2(mot, parseRegex(regexStr))?"Partialy":"INVALID";
+    
+  }
   
+  function parseRegexRecursivePartial2(mot, parsed) {
+      
+      //console.log(parsed)
+    
     let res = "";
-    const parsed = parseRegex(regexStr);
-  
+    //const parsed = regexStr;//parseRegex(regexStr);
+  //console.log("parsed")
+  //console.log(parsed)
+  //Code à rendre récursif
     for (const elem of parsed) {
+        
       const base = "("+elem.value+")";
       const quant = elem.quantifier;
       
-      console.log(base)
+      //console.log(base)
       
   
       if (base === '^' || base === '$') {
@@ -195,29 +164,54 @@ function parseRegex(regexStr) {
         continue;
       }
       // Si pas de quantificateur, ajoute directement
-      if (!quant || !quant.startsWith('{')) {
+      if (!quant ) {//|| !quant.startsWith('{')
+      
+      
+      if(elem.children){
+            const parsedTemp=parsed.slice(0,parsed.indexOf(elem))
+            for(child in elem.children){
+                parsedTemp.push(elem.children[child])
+            }
+        if(parseRegexRecursivePartial2(mot,parsedTemp)) {return true}
+       
+        }
+        
         res += `(${base}${quant || ""})`;
         if (new RegExp(res + "$").test(mot)) {
             
-          return "Partialy";
+          return true;
         }
         continue;
       }
       
       // Traitement spécial pour les quantificateurs {n} ou {n,m}
       const quantMatch = quant.match(/^\{(\d*)?(,)?(\d*)?\}$/);
+          
       if (quantMatch) {
         const min = quantMatch[1] ? parseInt(quantMatch[1], 10):0;
         const max = quantMatch[3] ? parseInt(quantMatch[3], 10) : min;
         const maxToTry = Math.min(max, mot.length); // évite de tester plus que la taille du mot
-  
+      let testRes = res
         for (let q = 1; q <= maxToTry; q++) {
           const tempQuant = `{${q}}`;
           
-          const testRes = res + `(${base}${tempQuant})`;
+          if(elem.children){
+            const parsedTemp=parsed.slice(0,parsed.indexOf(elem))
+            for(let tq=1;tq <= q; tq++){
+            for(child in elem.children){
+                parsedTemp.push(elem.children[child])
+            }
+            }
+        if(parseRegexRecursivePartial2(mot,parsedTemp)) {return true}
+       
+        }
+          
+          testRes = res + `(${base}${tempQuant})`;
+          
           const regex = new RegExp(testRes + "$");
           if (regex.test(mot)) {
-            return "Partialy";
+             
+            return true;
           }
         }
   
@@ -228,20 +222,21 @@ function parseRegex(regexStr) {
         res += `(${base}${quant})`;
       }
     }
+  //Fin de Code à rendre récursif
   
-    return "Invalid";
+    return false;
   }
   
   
   const regexStr2 = '^\\d{2}\\.\\d{4,}$';
   
-  console.log(parseRegexPartial2('12.12',regexStr2))
+  //console.log(parseRegexPartial2('12.233',regexStr2))
   
   const regexStrPhone = '^0[1-9]( \\d{2}){4}$';
   
-  console.log(JSON.stringify(parseRegex(regexStrPhone), null, 2));
+  //console.log(JSON.stringify(parseRegex(regexStrPhone), null, 2));
   
-  console.log(parseRegexPartial2('01 23 42 ', regexStrPhone)); // doit passer totalement
+  console.log(parseRegexPartial2('01 02 02 02 02', regexStrPhone)); // doit passer totalement
   
   const regexStrEmail = '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$';
   
